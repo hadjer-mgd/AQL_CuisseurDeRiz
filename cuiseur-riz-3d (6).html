@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Cuiseur de riz FFE</title>
+<meta name="claude:search" content="Cuiseur à riz intelligent en 3D sur un socle clair : on tourne autour, on appuie sur les boutons de l’appareil, on choisit Rapide, Normal ou Lent, on suit le trempage, la cuisson et le maintien au chaud.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Manrope:wght@500;700&display=swap">
+<style>
+/* « Matin clair » : blanc crème, pêche douce, corail. Le temps restant en très grand derrière l'appareil,
+   un anneau de progression au sol, les commandes dans un volet. */
+:root{color-scheme:light;--bg:#fdf8f3;--panel:#ffffff;--line:#ece3da;--ink:#2b2430;--mute:#7a6f78;--saf:#e8603c;--red:#c22f24;--fd:'Fraunces',Georgia,serif;--fb:'Manrope',system-ui,sans-serif}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:500 15px/1.45 var(--fb)}
+#app{display:grid;grid-template-columns:minmax(0,1fr)}
+#stage{position:relative;height:62vh;min-height:430px;max-height:100%;overflow:hidden;background:radial-gradient(ellipse 75% 60% at 50% 55%,#ffffff,#ffeee2 55%,#f9dfd0 100%)}
+canvas{position:relative;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas.hit{cursor:pointer}
+header{position:absolute;z-index:1;left:max(16px,env(safe-area-inset-left,0px));top:14px;pointer-events:none}
+h1{font:600 1.15rem/1.1 var(--fd);margin:0;letter-spacing:.01em}
+header p{margin:2px 0 0;color:var(--mute);font-size:.8rem}
+#geant{position:absolute;left:0;right:0;top:13%;text-align:center;pointer-events:none;font:600 clamp(4rem,15vw,9.5rem)/1 var(--fd);font-variant-numeric:tabular-nums;font-optical-sizing:auto;color:var(--ink);opacity:.12;letter-spacing:-.02em;white-space:nowrap}
+#geant.on{opacity:.6;color:var(--saf)}
+#finitions{position:absolute;z-index:1;right:max(16px,env(safe-area-inset-right,0px));bottom:16px;display:flex;flex-direction:column;gap:10px}
+#finitions button{width:28px;height:28px;min-height:0;border-radius:50%;border:3px solid #fff;padding:0;box-shadow:0 2px 8px #0003}
+#finitions button[aria-pressed=true]{outline:2px solid var(--saf);outline-offset:3px}
+#dock{padding-block:18px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));background:var(--panel);min-width:0}
+nav{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:16px}
+nav button{box-shadow:none;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--mute);padding:6px 0 10px;min-height:0;font:600 1.15rem var(--fd)}
+nav button[aria-selected=true]{color:var(--ink);border-color:var(--saf)}
+[hidden]{display:none!important}
+#msg{font:600 1.3rem/1.3 var(--fd);margin:0 0 12px;text-wrap:balance;min-height:2.6em}
+#msg.danger{color:var(--red)}
+#etapes{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:16px;font-size:.78rem;color:var(--mute)}
+#etapes i{display:block;height:4px;border-radius:9px;background:var(--line);margin-bottom:5px;overflow:hidden}
+#etapes i b{display:block;height:100%;width:0;background:var(--saf)}
+#pupitre{display:grid;gap:18px}
+h2{font:700 .72rem var(--fb);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin:0 0 8px}
+button,select{font:700 .9rem var(--fb);color:var(--ink);background:#fff;border:1px solid var(--line);box-shadow:0 1px 3px #4a2a1a12;border-radius:14px;padding:10px;min-height:46px;min-width:0;cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.34}
+button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid var(--saf);outline-offset:2px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.seg button{padding:12px 4px 10px;line-height:1.25}
+.seg svg{display:block;margin:0 auto 6px;width:34px;height:22px;fill:none;stroke:var(--saf);stroke-width:2.2;stroke-linecap:round}
+.seg small{display:block;font-weight:500;font-size:.74rem;color:var(--mute)}
+.seg button[aria-pressed=true]{background:#fff1ea;border:2px solid var(--saf);opacity:1}
+
+.cmd{display:grid;grid-template-columns:2fr 1fr;gap:8px}
+#start{font-size:1.05rem;min-height:56px}
+#start:enabled{background:linear-gradient(135deg,#f2764a,#d9432f);border-color:transparent;color:#fff;box-shadow:0 6px 16px #d9432f40}
+#keep{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;padding-inline:14px}
+#keep i{width:40px;height:22px;border-radius:99px;background:#d9d0c9;position:relative;flex:none}
+#keep i::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+#keep[aria-checked=true] i{background:var(--saf)}#keep[aria-checked=true] i::after{left:21px}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#fault.on{background:var(--red);border-color:var(--red);color:#fff}
+.marche button{line-height:1.25}.marche small{display:block;font-weight:500;font-size:.74rem;color:var(--mute)}
+.marche button[aria-pressed=true],.hz button[aria-pressed=true]{background:#fff1ea;border:2px solid var(--saf);opacity:1}
+.hz{margin-top:8px}.hz button{min-height:38px;padding:6px}.note{margin:8px 0 0;font-size:.8rem;color:var(--mute)}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:10px;color:var(--mute);font-size:.86rem}
+summary{cursor:pointer;font-weight:700;color:var(--ink)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:4px 16px}dd{margin:0;font-variant-numeric:tabular-nums}
+#bilan{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
+#bilan div{border:1px solid var(--line);border-radius:14px;padding:10px;font-size:.76rem;color:var(--mute)}
+#bilan b{display:block;font:600 1.6rem/1.2 var(--fd);color:var(--ink)}
+#liste{list-style:none;margin:0 0 14px;padding:0}
+#liste li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:11px 0 11px 14px;border-left:2px solid var(--line);position:relative}
+#liste li::before{content:'';position:absolute;left:-6px;top:17px;width:10px;height:10px;border-radius:50%;background:var(--c,var(--mute))}
+#liste strong{font-weight:700}#liste time,#liste span{color:var(--mute);font-size:.8rem}#liste em{font-style:normal;color:var(--c,var(--mute));font-size:.86rem;text-align:right}
+@media (min-width:980px){
+ #app{grid-template-columns:minmax(0,1fr) 430px;height:100vh;min-height:620px}
+ #stage{height:100%;max-height:none}
+ #dock{overflow-y:auto;border-left:1px solid var(--line)}
+}
+</style>
+<div id="app">
+<div id="stage">
+ <div id="geant" aria-hidden="true">0:00:00</div>
+ <canvas id="c" aria-label="Cuiseur de riz en 3D. Glisser pour tourner, toucher les boutons de l’appareil."></canvas>
+ <header><h1>Cuiseur de riz FFE</h1><p>Glissez pour tourner, touchez l’appareil</p></header>
+ <div id="finitions"><button data-f="laque" style="background:#8f1d18" aria-label="Finition laque rouge"></button><button data-f="ivoire" style="background:#e4dcc6" aria-label="Finition ivoire"></button><button data-f="ardoise" style="background:#273038" aria-label="Finition ardoise"></button></div>
+</div>
+<div id="dock">
+ <nav role="tablist"><button role="tab" data-o="cuisson" aria-selected="true">Cuisson</button><button role="tab" data-o="histo" aria-selected="false">Historique</button></nav>
+ <div id="cuisson">
+ <p id="msg" aria-live="polite"></p>
+ <div id="etapes"><div><i><b></b></i>Trempage 1 h</div><div><i><b></b></i>Cuisson</div><div><i><b></b></i>Au chaud 4 h</div></div>
+ <div id="pupitre">
+  <section><h2>Marché</h2>
+   <div class="duo marche"><button data-m="am">Amérique<small>110 V · 60 Hz</small></button><button data-m="as">Asie<small>220 V · 50/60 Hz</small></button></div>
+   <div class="duo hz" id="hz" hidden><button data-hz="50">50 Hz</button><button data-hz="60">60 Hz</button></div>
+   <p class="note" id="elec"></p></section>
+  <section><h2>Mode de cuisson</h2><div class="seg">
+   <button data-k="1"><svg viewBox="0 0 34 22"><path d="M3 19 12 3 20 19M16 12l6-9 9 16"/></svg>Rapide<small>20 min</small></button>
+   <button data-k="2"><svg viewBox="0 0 34 22"><path d="M3 19C9 19 10 4 17 4s8 15 14 15"/></svg>Normal<small>24 min</small></button>
+   <button data-k="3"><svg viewBox="0 0 34 22"><path d="M2 19C12 19 14 9 19 9s6 10 13 10"/></svg>Lent<small>28 min</small></button></div></section>
+  <section><h2>Commandes</h2><div class="cmd"><button data-k="start" id="start">Démarrer</button><button data-k="cancel" id="cancel">Annuler</button><button data-k="maintien" id="keep" role="switch">Maintien au chaud<i></i></button></div></section>
+  <section><h2>Cuiseur</h2><div class="duo"><button id="lid">Ouvrir le couvercle</button><button id="pot">Retirer la marmite</button></div></section>
+  <section><h2>Démonstration</h2><div class="duo"><button id="skip">Étape suivante</button><select id="vit" aria-label="Vitesse du temps"><option value="1">Temps réel</option><option value="60" selected>Temps ×60</option><option value="600">Temps ×600</option></select><button id="fault">Tester la surchauffe</button><button id="son" aria-pressed="true">Son activé</button></div></section>
+ </div>
+ <details><summary>Détails du système</summary><dl id="det"></dl></details>
+ <details><summary>Conseils d’utilisation</summary><p>Mettez le riz et l’eau dans la marmite, placez-la dans le cuiseur, choisissez un mode puis Démarrer. Le riz trempe 1 h, cuit, puis reste au chaud 4 h si le maintien est activé, ce qui limite le développement de la bactérie <i>Bacillus cereus</i>. La vapeur et les surfaces sont chaudes. N’immergez jamais le cuiseur.</p></details>
+ </div>
+ <div id="histo" hidden><div id="bilan"></div><ul id="liste"></ul><button id="vider">Effacer l’historique</button></div>
+</div>
+</div>
+<script>
+/* Logiciel embarqué du cuiseur : logique pure (FI-01 à FI-06), cadencée à 1 Hz. */
+const AMBIANTE = 22, SEUIL = 140, TREMPAGE_S = 3600, MAINTIEN_S = 14400, CONSIGNE_CHAUD = 75, BUZZER_MS = 5000;
+const PROFILS = {
+  1:{id:1,nom:'Rapide',pts:[[0,0],[2,17],[4,48],[7.2,70],[10,90],[12,110],[14,98],[16,85],[18,84],[19.2,82],[20.4,80]]},
+  2:{id:2,nom:'Normal',pts:[[0,0],[2,17],[4.6,40],[7,58],[9.6,75],[12,87],[14,99],[16,116],[18.4,113],[20.4,102],[21,87],[23.6,80],[24,79]]},
+  3:{id:3,nom:'Lent',pts:[[0,0],[3.8,17],[6.4,24],[9.2,40],[12.8,52],[16.2,67],[18.9,85],[21.6,103],[23.1,104],[24.7,103],[26.2,88],[28,82]]}
+};
+for (const p of Object.values(PROFILS)) { p.duree = Math.round(p.pts[p.pts.length-1][0]*60); p.tmax = Math.max(...p.pts.map(x=>x[1])); }
+function courbe(mode, sec){
+  const pts = PROFILS[mode].pts, m = sec/60;
+  for (let i=1;i<pts.length;i++) if (m<=pts[i][0]) { const [a,b]=pts[i-1],[c,d]=pts[i]; return b+(d-b)*(m-a)/(c-a); }
+  return pts[pts.length-1][1];
+}
+function formater(s){ const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60; return h+':'+String(m).padStart(2,'0')+':'+String(x).padStart(2,'0'); }
+
+class Cuiseur {
+  constructor(journal){
+    this.journal = journal || (()=>{});
+    Object.assign(this,{etat:'REPOS',mode:0,marmite:true,temp:AMBIANTE,sonde:null,temps:0,maintien:true,voyant:false,pwm:0,buzzer:0,ecoule:0,horloge:0,cause:''});
+  }
+  get mesure(){ return this.sonde ?? this.temp; }                      // IF-03
+  get actif(){ return ['TREMPAGE','CUISSON','MAINTIEN_CHAUD'].includes(this.etat); }
+  log(fn,msg,niveau){ this.journal({t:this.horloge,fn,msg,niveau:niveau||'info'}); }
+  aller(etat,duree){ this.etat=etat; this.temps=duree||0; this.ecoule=0; this.voyant=this.actif; if(!this.actif) this.pwm=0; }
+  /* FI-01 : sélection et commandes */
+  choisirMode(n){
+    if(this.etat!=='REPOS'){ this.log('FI-01','Mode verrouillé : un cycle est en cours.','alerte'); return false; }
+    this.mode=n; this.log('FI-01','Mode '+PROFILS[n].nom+' sélectionné.'); return true;
+  }
+  basculerMaintien(){ this.maintien=!this.maintien; this.log('FI-01','Maintien au chaud '+(this.maintien?'activé':'désactivé')+'.'); }
+  demarrer(){
+    if(this.etat!=='REPOS') return this.refus(this.etat==='ARRET_SECURITE'?'Réarmer le cuiseur avant de démarrer.':'Un cycle est déjà en cours.');
+    if(!this.mode) return this.refus('Choisir d’abord un mode de cuisson.');
+    if(!this.marmite) return this.refus('Démarrage refusé : marmite absente.');     // FI-02
+    if(this.mesure>=SEUIL) return this.refus('Démarrage refusé : température ≥ 140 °C.');
+    this.buzzer=0; this.aller('TREMPAGE',TREMPAGE_S); this.log('FI-03','Trempage d’une heure démarré.'); return true;
+  }
+  refus(msg){ this.log('FI-02',msg,'alerte'); return false; }
+  annuler(){
+    if(this.etat==='ARRET_SECURITE' && this.mesure>=SEUIL) return this.refus('Réarmement impossible : sonde encore à 140 °C ou plus.');
+    if(this.etat==='REPOS') return false;
+    const rearm=this.etat==='ARRET_SECURITE'; this.cause=''; this.buzzer=0; this.aller('REPOS'); this.log('FI-01',rearm?'Cuiseur réarmé.':'Cycle annulé.'); return true;
+  }
+  /* FI-02 : sécurité */
+  urgence(cause){ this.cause=cause; this.buzzer=0; this.aller('ARRET_SECURITE'); this.log('FI-02','Arrêt de sécurité : '+cause+'. Chauffe coupée.','danger'); }
+  surveiller(){
+    if(this.etat==='ARRET_SECURITE') return;
+    if(this.mesure>=SEUIL) return this.urgence('température ≥ 140 °C');
+    if(this.actif && !this.marmite) this.urgence('marmite retirée pendant le cycle');
+  }
+  poserMarmite(v){ this.marmite=v; this.log('FI-02','Capteur marmite : '+(v?'présente':'absente')+'.'); this.surveiller(); }
+  forcerSonde(v){ this.sonde=v; this.surveiller(); }
+  /* FI-04 : régulation */
+  consigne(){
+    if(this.etat==='CUISSON') return courbe(this.mode,this.ecoule);
+    if(this.etat==='MAINTIEN_CHAUD') return CONSIGNE_CHAUD;
+    return null;
+  }
+  reguler(){
+    const c=this.consigne();
+    if(c===null || c<=AMBIANTE){ this.pwm=0; this.temp+=(AMBIANTE-this.temp)*0.002; return; }
+    const d=Math.max(-0.45,Math.min(0.45,c-this.temp));
+    this.pwm=Math.round(Math.max(0,Math.min(100,(this.temp-AMBIANTE)*0.3+d*180)));
+    this.temp+=d;
+  }
+  /* FI-03 + FI-05 : un battement du timer 1 Hz */
+  tic(){
+    this.horloge++; this.surveiller();
+    if(!this.actif){ this.reguler(); return; }
+    this.ecoule++; this.temps--; this.reguler(); this.surveiller();
+    if(!this.actif || this.temps>0) return;
+    if(this.etat==='TREMPAGE'){ this.aller('CUISSON',PROFILS[this.mode].duree); this.log('FI-03','Cuisson '+PROFILS[this.mode].nom+' démarrée.'); }
+    else if(this.etat==='CUISSON'){
+      this.buzzer=BUZZER_MS; this.log('FI-06','Fin de cuisson : signal sonore de 5 s.');
+      if(this.maintien){ this.aller('MAINTIEN_CHAUD',MAINTIEN_S); this.log('FI-03','Maintien au chaud pendant 4 h.'); }
+      else { this.aller('REPOS'); this.log('FI-03','Arrêt automatique.'); }
+    } else { this.aller('REPOS'); this.log('FI-03','Fin des 4 h : arrêt complet.'); }
+  }
+  ecouler(ms){ this.buzzer=Math.max(0,this.buzzer-ms); }                 // FI-06
+}
+
+/* Essais d’acceptation exécutés sur des instances neuves du moteur */
+function essais(){
+  const R=[]; const neuf=(m=1)=>{const c=new Cuiseur(); c.choisirMode(m); return c;};
+  const jusqua=(c,etat,max=30000)=>{let n=0; while(c.etat!==etat && n<max){c.tic();n++;} return n;};
+  const t=(id,titre,ok,mesure)=>R.push({id,titre,statut:ok?'ok':'ko',mesure});
+  const noms=[1,2,3];
+  let ecart=0, pic=0;
+  for(const m of noms){ const c=neuf(m); c.demarrer(); jusqua(c,'CUISSON'); while(c.etat==='CUISSON'){ c.tic(); pic=Math.max(pic,c.temp); if(c.etat==='CUISSON') ecart=Math.max(ecart,Math.abs(c.temp-Math.max(AMBIANTE,courbe(m,c.ecoule)))); } }
+  t('EF-01','Trois modes et suivi des courbes',ecart<=2,'écart maximal simulé : '+ecart.toFixed(1)+' °C (seuil d’essai 2 °C, à convenir)');
+  { const a=neuf(); const b=neuf(); b.poserMarmite(false); t('EF-02','Démarrage seulement avec la marmite',a.demarrer()&&!b.demarrer(),'avec : démarre ; sans : refusé'); }
+  { const bad=noms.filter(m=>{const c=neuf(m);c.demarrer();jusqua(c,'CUISSON');return jusqua(c,'MAINTIEN_CHAUD')!==PROFILS[m].duree;}); t('EF-03','Arrêt automatique de la cuisson',!bad.length,noms.map(m=>PROFILS[m].nom+' '+formater(PROFILS[m].duree)).join(' · ')); }
+  { const c=neuf(); c.demarrer(); const n=jusqua(c,'CUISSON'); t('EF-04','Trempage d’une heure',n===3600,n+' s avant la cuisson'); }
+  { const c=neuf(); c.demarrer(); jusqua(c,'MAINTIEN_CHAUD'); const n=jusqua(c,'REPOS'); t('EF-05','Maintien au chaud puis arrêt',n===14400&&c.pwm===0,n+' s, puis chauffe à '+c.pwm+' %'); }
+  { const c=neuf(); c.demarrer(); const a=formater(c.temps); c.tic(); const b=formater(c.temps); t('EF-06','Temps restant H:MIN:SEC',a==='1:00:00'&&b==='0:59:59',a+' puis '+b); }
+  { const c=neuf(); const v=[c.voyant]; c.demarrer(); v.push(c.voyant); jusqua(c,'CUISSON'); v.push(c.voyant); jusqua(c,'MAINTIEN_CHAUD'); v.push(c.voyant); jusqua(c,'REPOS'); v.push(c.voyant); t('EF-07','Indication de fonctionnement',v.join()==='false,true,true,true,false','repos éteint, trois phases allumées'); }
+  { const n=noms.filter(m=>{const c=neuf(m);c.poserMarmite(false);return !c.demarrer();}).length; t('EF-08','Détection de la marmite',n===3,n+'/3 modes bloqués sans marmite'); }
+  { const c=neuf(); c.demarrer(); jusqua(c,'MAINTIEN_CHAUD'); const a=c.buzzer; c.ecouler(4999); const b=c.buzzer; c.ecouler(1); t('EF-09','Signal sonore de 5 s',a===5000&&b===1&&c.buzzer===0,a+' ms puis silence'); }
+  { const c=neuf(); c.demarrer(); jusqua(c,'CUISSON'); c.forcerSonde(140); t('EF-10','Coupure à 140 °C',c.etat==='ARRET_SECURITE'&&c.pwm===0,'sonde forcée à 140 °C : '+c.etat+', chauffe '+c.pwm+' %'); }
+  R.push({id:'EF-11',titre:'Simulateur sans matériel',statut:'demo',mesure:'onglet Simulateur : capteurs et sonde simulés'});
+  R.push({id:'EF-12',titre:'Interface des sorties du système',statut:'demo',mesure:'onglet Simulateur : chauffe, phase, temps, voyant, signal'});
+  { const c=neuf(); c.demarrer(); let ok=true; for(let i=0;i<600;i++){const a=c.temps;c.tic();ok=ok&&a-c.temps===1;} t('ENF-01','Mise à jour chaque seconde',ok,'600 battements, pas de 1 s'); }
+  { let n=0; for(const m of noms){const c=neuf(m);c.demarrer();c.poserMarmite(false); if(c.etat==='ARRET_SECURITE'&&!c.demarrer()&&c.pwm===0)n++;} t('ENF-02','Sûreté sans marmite',n===3,'retrait en cycle : '+n+'/3 arrêts'); }
+  t('ENF-03','Température toujours sous 140 °C',pic<SEUIL,'pic simulé : '+pic.toFixed(1)+' °C');
+  R.push({id:'ENF-04',titre:'250 W, 110 V, 60 Hz',statut:'hw',mesure:'à mesurer sur le matériel'});
+  R.push({id:'ENF-05',titre:'250 W, 220 V, 50/60 Hz',statut:'hw',mesure:'à mesurer sur le matériel'});
+  R.push({id:'ENF-06',titre:'Lisibilité',statut:'hw',mesure:'à évaluer avec des utilisateurs'});
+  return R;
+}
+
+/* Scène 3D WebGL : cuiseur, marmite, couvercle, riz, vapeur, plan de travail */
+function Scene(canvas, ecranCanvas){
+  const gl=canvas.getContext('webgl',{antialias:true,alpha:true,premultipliedAlpha:false});
+  if(!gl) return null;
+  const VS=`attribute vec3 p,n;attribute vec2 u;uniform mat4 PV,M;varying vec3 P,N,L;varying vec2 U;
+  void main(){vec4 w=M*vec4(p,1.);P=w.xyz;L=p;N=mat3(M)*n;U=u;gl_Position=PV*w;}`;
+  const FS=`precision highp float;varying vec3 P,N,L;varying vec2 U;uniform vec3 col,eye,emi;uniform float gloss,metal,mode,alpha,chaud,av;uniform sampler2D tex;
+  float h(vec2 v){return fract(sin(dot(v,vec2(127.1,311.7)))*43758.5453);}
+  float no(vec2 v){vec2 i=floor(v),f=fract(v);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+  vec3 env(vec3 r){vec3 c=mix(vec3(.22,.16,.11),vec3(.82,.86,.84),smoothstep(-.35,.45,r.y));
+    c+=vec3(1.6)*smoothstep(.93,.985,dot(r,normalize(vec3(-.6,.55,.55))));
+    c+=vec3(.9,.85,.75)*smoothstep(.9,.99,dot(r,normalize(vec3(.9,.25,.2))));return c;}
+  void main(){
+    vec3 n=normalize(N),v=normalize(eye-P);if(dot(n,v)<0.)n=-n;vec3 base=col;float a=alpha,g=gloss;
+    if(mode>.5&&mode<1.5){vec4 t=texture2D(tex,U);vec3 c=t.rgb;float s=smoothstep(.9,.99,dot(reflect(-v,n),normalize(vec3(-.6,.55,.55))));gl_FragColor=vec4(c+s*.25,1.);return;}
+    if(mode>1.5&&mode<2.5){float rr=length(P.xz),t=fract(atan(P.x,P.z)/6.28318+.25)*3.,k=floor(t),f=fract(t);
+      float q=smoothstep(.9,2.3,rr),ombre=mix(.3,1.,q);vec3 c=vec3(.99,.955,.925)*(.975+.035*no(P.xz*14.))*mix(.62,1.,smoothstep(.8,2.,rr));float al=1.-smoothstep(2.05,2.5,rr);
+      c=mix(c,vec3(.86,.77,.71),(1.-smoothstep(0.,.02,abs(rr-2.02)))*.7);
+      float ring=(1.-smoothstep(.055,.07,abs(rr-1.74)))*step(.025,f)*step(f,.975);float on=step(k+f,av);
+      c=mix(c,mix(vec3(.88,.81,.76),vec3(.93,.38,.22),on),ring);al=max(al,ring);
+      float halo=(1.-smoothstep(.06,.4,abs(rr-1.74)))*on*smoothstep(0.,.25,av-(k+f))*smoothstep(0.,.08,t);c=mix(c,vec3(1.,.55,.35),halo*.22);
+      c+=vec3(.12,.02,-.03)*chaud*(1.-smoothstep(1.,1.8,rr));gl_FragColor=vec4(c,al);return;}
+    if(mode>2.5&&mode<3.5){g=.2;base*=.94+.08*no(P.xz*25.);}
+    if(metal>.5&&mode<.5){base*=.93+.07*no(vec2(P.y*140.,0.));}
+    vec3 l=normalize(vec3(-.55,.85,.6)),l2=normalize(vec3(.8,.35,-.2));
+    float d=max(dot(n,l),0.)*.78+max(dot(n,l2),0.)*.22;vec3 amb=mix(vec3(.30,.24,.20),vec3(.52,.55,.56),n.y*.5+.5);
+    float sp=pow(max(dot(n,normalize(l+v)),0.),mix(8.,160.,g))*g*1.1;
+    float fr=pow(1.-max(dot(n,v),0.),4.);vec3 r=env(reflect(-v,n));
+    vec3 c=base*(amb+d*.9)*(1.-metal*.72)+sp*mix(vec3(1.),base,metal);
+    c+=r*mix(vec3(.04+.5*fr)*g,base*(.75+.25*fr),metal);c+=emi;
+    gl_FragColor=vec4(c,a);}`;
+  const VS2=`attribute vec4 q;uniform mat4 PV;uniform float k;varying float a;void main(){gl_Position=PV*vec4(q.xyz,1.);a=q.w;gl_PointSize=k*(1.6-q.w*.8)/gl_Position.w;}`;
+  const FS2=`precision mediump float;varying float a;void main(){float d=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(1.,1.,1.,smoothstep(1.,0.,d)*a*.22);}`;
+  function prog(v,f){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o));gl.attachShader(p,o);}gl.linkProgram(p);return p;}
+  const P1=prog(VS,FS),P2=prog(VS2,FS2);
+  const U={};for(const k of['PV','M','col','eye','emi','gloss','metal','mode','alpha','chaud','av','tex'])U[k]=gl.getUniformLocation(P1,k);
+  const A={p:gl.getAttribLocation(P1,'p'),n:gl.getAttribLocation(P1,'n'),u:gl.getAttribLocation(P1,'u')};
+  const mats={laque:{col:[.55,.06,.05],gloss:.92},ivoire:{col:[.86,.82,.72],gloss:.8},ardoise:{col:[.10,.13,.15],gloss:.55}};
+
+  function mesh(data,idx){const vb=gl.createBuffer(),ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);return{vb,ib,n:idx.length};}
+  function grille(nu,nv,f){const d=[],ix=[];for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++)d.push(...f(i/nu,j/nv,j));for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+nu+1;ix.push(a,a+1,b,b,a+1,b+1);}return mesh(d,ix);}
+  function tour(prof,cx=0,cz=0,seg=80){
+    const nv=prof.length-1,no=prof.map((_,i)=>{const a=prof[Math.max(0,i-1)],b=prof[Math.min(nv,i+1)];let x=b[1]-a[1],y=a[0]-b[0];const l=Math.hypot(x,y)||1;return[x/l,y/l];});
+    return grille(seg,nv,(u,v,j)=>{const t=u*Math.PI*2,s=Math.sin(t),c=Math.cos(t),[r,y]=prof[j],[nx,ny]=no[j];return[cx+r*s,y,cz+r*c,nx*s,ny,nx*c,u,v];});}
+  const corps=tour([[0,.07],[.95,.07],[1.1,.1],[1.2,.2],[1.26,.38],[1.29,.7],[1.29,1.1],[1.27,1.4],[1.24,1.52],[1.18,1.6],[1.08,1.62]]);
+  const interieur=tour([[1.08,1.62],[1.04,1.6],[1.02,1.5],[1.0,.6],[.95,.5],[0,.5]]);
+  const socle=tour([[0,0],[1.0,0],[1.06,.03],[1.04,.09],[.9,.1]]);
+  const bague=tour([[1.262,1.42],[1.285,1.45],[1.27,1.5],[1.245,1.52]]);
+  const plaque=tour([[0,.53],[.55,.53],[.6,.51]]);
+  const potExt=tour([[0,.56],[.78,.56],[.89,.6],[.94,.72],[.97,1.66],[1.04,1.67],[1.045,1.7],[1.0,1.715],[.93,1.7]]);
+  const potInt=tour([[.93,1.7],[.91,1.6],[.88,.75],[.8,.65],[0,.63]]);
+  const couv=tour([[1.21,1.63],[1.25,1.68],[1.235,1.76],[1.14,1.89],[.92,2.01],[.6,2.09],[.25,2.13],[0,2.135]]);
+  const dessous=tour([[0,1.7],[.9,1.7],[1.0,1.64],[1.21,1.63]]);
+  const liseré=tour([[1.243,1.675],[1.262,1.7],[1.245,1.74]]);
+  const poignee=tour([[0,2.12],[.2,2.13],[.17,2.2],[.2,2.27],[.3,2.31],[.3,2.36],[.22,2.4],[0,2.41]]);
+  const event=tour([[0,2.02],[.15,2.02],[.14,2.11],[.09,2.14],[0,2.125]],0,-.68,32);
+  const sol=grille(2,2,(u,v)=>[(u-.5)*14,-.001,(v-.5)*12,0,1,0,u,v]);
+  const R=1.303,DEMI=.74,Y0=.34,Y1=1.36;
+  const ecran=grille(40,6,(u,v)=>{const t=(u-.5)*2*DEMI,y=Y1+(Y0-Y1)*v,e=1-.0;return[R*Math.sin(t),y,R*Math.cos(t),Math.sin(t),0,Math.cos(t),u,v];});
+  // riz : grains posés sur un dôme
+  function grains(n){const d=[],ix=[];let k=0;const rnd=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647;})();
+    const oct=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],f=[[0,2,4],[4,2,1],[1,2,5],[5,2,0],[4,3,0],[1,3,4],[5,3,1],[0,3,5]];
+    for(let g=0;g<n;g++){const r=Math.sqrt(rnd())*.85,t=rnd()*6.283,a=rnd()*6.283,x=r*Math.cos(t),z=r*Math.sin(t),y=1.22+.2*(1-r*r/.75)+rnd()*.035,ca=Math.cos(a),sa=Math.sin(a);
+      for(const v of oct){const lx=v[0]*.058,ly=v[1]*.022,lz=v[2]*.024;d.push(x+lx*ca-lz*sa,y+ly,z+lx*sa+lz*ca,v[0]*ca*.4-v[2]*sa,v[1],v[0]*sa*.4+v[2]*ca,0,0);}
+      for(const t3 of f)ix.push(k+t3[0],k+t3[1],k+t3[2]);k+=6;}return mesh(d,ix);}
+  const riz=grains(1500),lit=tour([[0,1.4],[.4,1.37],[.7,1.29],[.885,1.17]]);
+
+  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
+  for(const[k,v]of[[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+  const majEcran=()=>{gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,ecranCanvas);};
+
+  const mul=(a,b)=>{const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;};
+  const I=[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1],Tr=(x,y,z)=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1],Rx=a=>{const c=Math.cos(a),s=Math.sin(a);return[1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1];};
+  const nrm=v=>{const l=Math.hypot(...v);return v.map(x=>x/l);},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+
+  const S={yaw:.2,pitch:.34,zoom:1,ouvert:0,leve:0,finition:'laque'};
+  const vapeur=[],vb=gl.createBuffer();let cam;
+  function camera(){const w=canvas.clientWidth,h=canvas.clientHeight,asp=w/h,fov=.62,tan=Math.tan(fov/2);
+    const haut=2.2+.5*S.ouvert, dist=Math.max(haut/tan,(1.55+1.05*S.leve)/(tan*asp))*S.zoom+.7;
+    const c=[.72*S.leve,1.3+.55*S.ouvert,0],eye=[c[0]+dist*Math.sin(S.yaw)*Math.cos(S.pitch),c[1]+dist*Math.sin(S.pitch),c[2]+dist*Math.cos(S.yaw)*Math.cos(S.pitch)];
+    const z=nrm(eye.map((e,i)=>e-c[i])),x=nrm(cross([0,1,0],z)),y=cross(z,x),V=[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,eye),-dot(y,eye),-dot(z,eye),1];
+    const n=.1,f=60,t=1/tan,Pm=[t/asp,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0];
+    cam={eye,x,y,z,tan,asp,PV:mul(Pm,V)};}
+  function dessine(m,M,o){gl.bindBuffer(gl.ARRAY_BUFFER,m.vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);
+    gl.vertexAttribPointer(A.p,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(A.n,3,gl.FLOAT,false,32,12);gl.vertexAttribPointer(A.u,2,gl.FLOAT,false,32,24);
+    gl.uniformMatrix4fv(U.M,false,M);gl.uniform3fv(U.col,o.col||[1,1,1]);gl.uniform3fv(U.emi,o.emi||[0,0,0]);gl.uniform1f(U.gloss,o.gloss||0);gl.uniform1f(U.metal,o.metal||0);gl.uniform1f(U.mode,o.mode||0);gl.uniform1f(U.alpha,1);
+    gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0);}
+  S.rendu=(etat,dt)=>{
+    const dpr=Math.min(2,devicePixelRatio||1),w=Math.round(canvas.clientWidth*dpr),h=Math.round(canvas.clientHeight*dpr);
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    const k=1-Math.exp(-dt*6);S.ouvert+=((etat.ouvert?1:0)-S.ouvert)*k;S.leve+=((etat.marmite?0:1)-S.leve)*k;
+    camera();gl.viewport(0,0,w,h);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(true);
+    gl.useProgram(P1);for(const a of Object.values(A))gl.enableVertexAttribArray(a);
+    gl.uniformMatrix4fv(U.PV,false,cam.PV);gl.uniform3fv(U.eye,cam.eye);gl.uniform1f(U.chaud,etat.chauffe);gl.uniform1f(U.av,etat.avance);gl.uniform1i(U.tex,0);
+    const coque=mats[S.finition],laiton={col:[.86,.64,.30],metal:1,gloss:.85},inox={col:[.78,.79,.8],metal:1,gloss:.75},noir={col:[.07,.07,.08],gloss:.45};
+    dessine(sol,I,{mode:2});dessine(socle,I,noir);dessine(corps,I,coque);dessine(interieur,I,{col:[.32,.33,.35],metal:1,gloss:.4});dessine(bague,I,laiton);
+    dessine(plaque,I,{col:[.25,.22,.2],metal:1,gloss:.3,emi:[.9*etat.chauffe,.2*etat.chauffe,0]});dessine(ecran,I,{mode:1});
+    const L=S.leve,Mp=mul(Tr(1.75*L,1.15*Math.sin(Math.min(1,L*1.4)*1.5708)*(1-.62*Math.max(0,L-.5)*2)-0.12*L,-.35*L),I);
+    dessine(potExt,Mp,inox);dessine(potInt,Mp,{col:[.16,.16,.17],gloss:.55});
+    const blanc=etat.cuit?[.97,.95,.88]:[.90,.87,.76];dessine(lit,Mp,{col:blanc,mode:3});dessine(riz,Mp,{col:blanc,mode:3,emi:[.06,.06,.05]});
+    const Mc=mul(Tr(0,1.63,-1.2),mul(Rx(-1.85*S.ouvert),Tr(0,-1.63,1.2)));
+    dessine(couv,Mc,coque);dessine(dessous,Mc,inox);dessine(liseré,Mc,laiton);dessine(poignee,Mc,{col:[.52,.30,.14],gloss:.5,mode:0});dessine(event,Mc,noir);
+    for(const a of Object.values(A))gl.disableVertexAttribArray(a);
+    if(etat.vapeur&&Math.random()<dt*26){const o=S.ouvert>.5;vapeur.push({x:(Math.random()-.5)*(o?1.1:.08),y:o?1.6:2.15,z:(o?0:-.68)+(Math.random()-.5)*(o?1:.08),v:0});}
+    const q=[];for(let i=vapeur.length-1;i>=0;i--){const s=vapeur[i];s.v+=dt*.45;s.y+=dt*.75;s.x+=Math.sin(s.y*3+i)*dt*.12;if(s.v>=1){vapeur.splice(i,1);continue;}q.push(s.x,s.y,s.z,Math.min(1,s.v*5)*(1-s.v));}
+    if(q.length){gl.useProgram(P2);const a=gl.getAttribLocation(P2,'q');gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(q),gl.DYNAMIC_DRAW);gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,4,gl.FLOAT,false,0,0);
+      gl.uniformMatrix4fv(gl.getUniformLocation(P2,'PV'),false,cam.PV);gl.uniform1f(gl.getUniformLocation(P2,'k'),h*.36);gl.depthMask(false);gl.drawArrays(gl.POINTS,0,q.length/4);gl.disableVertexAttribArray(a);gl.depthMask(true);}
+  };
+  /* clic sur le panneau du cuiseur → coordonnées dans l'image de l'écran */
+  S.viser=(cx,cy)=>{if(!cam)return null;const r=canvas.getBoundingClientRect(),nx=(cx-r.left)/r.width*2-1,ny=1-(cy-r.top)/r.height*2;
+    const d=nrm([0,1,2].map(i=>-cam.z[i]+cam.x[i]*nx*cam.tan*cam.asp+cam.y[i]*ny*cam.tan)),o=cam.eye;
+    const a=d[0]**2+d[2]**2,b=2*(o[0]*d[0]+o[2]*d[2]),c=o[0]**2+o[2]**2-R*R,D=b*b-4*a*c;if(D<0)return null;
+    const t=(-b-Math.sqrt(D))/(2*a),x=o[0]+t*d[0],y=o[1]+t*d[1],z=o[2]+t*d[2],th=Math.atan2(x,z);
+    if(Math.abs(th)>DEMI||y<Y0||y>Y1)return null;return[(th/DEMI+1)/2,(Y1-y)/(Y1-Y0)];};
+  S.majEcran=majEcran;return S;
+}
+
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const cv=$('#c'),ec=document.createElement('canvas');ec.width=1024;ec.height=488;const x=ec.getContext('2d');
+const c=new Cuiseur();let ouvert=false,cuit=false,vitesse=60,son=true,audio=null,osc=null,reste=0,sig='';
+let fini=false,scene=null;try{scene=Scene(cv,ec)}catch(e){console.error(e)}
+if(!scene) $('header p').textContent='La 3D n’est pas disponible sur ce navigateur. Utilisez les boutons ci-dessous.';
+
+function permis(k){
+  if(k<=3)return c.etat==='REPOS';
+  if(k==='start')return c.etat==='REPOS'&&c.mode>0&&c.marmite&&c.mesure<SEUIL;
+  if(k==='cancel')return c.actif||(c.etat==='ARRET_SECURITE'&&c.mesure<SEUIL);
+  return true;
+}
+/* historique : un enregistrement par cycle, gardé sur cet appareil */
+const CLE='ffe-historique';let hist=[];
+try{const v=JSON.parse(localStorage.getItem(CLE));if(Array.isArray(v))hist=v}catch(e){}
+hist.forEach(e=>{if(e.fin==='encours')e.fin='interrompu';});
+let avant='REPOS',courant=null;
+const sauver=()=>{try{localStorage.setItem(CLE,JSON.stringify(hist))}catch(e){}};
+function suivre(){
+  if(c.etat===avant)return;
+  if(avant==='REPOS'&&c.etat==='TREMPAGE'){courant={sec:secteur().nom+' '+secteur().v+' V '+secteur().hz+' Hz',d:Date.now(),mode:c.mode,h:c.horloge,fin:'encours'};hist.unshift(courant);hist.length=Math.min(hist.length,50);}
+  else if(courant){
+    if(avant==='CUISSON'&&(c.etat==='MAINTIEN_CHAUD'||(c.etat==='REPOS'&&c.temps===0&&fini)))courant.cuit=true;
+    if(c.etat==='ARRET_SECURITE'){courant.fin='securite';courant.cause=c.cause;courant.duree=c.horloge-courant.h;courant=null;}
+    else if(c.etat==='REPOS'){courant.fin=courant.cuit?'pret':'annule';courant.duree=c.horloge-courant.h;courant=null;}
+  }
+  avant=c.etat;sauver();dessinerHistorique();
+}
+function dessinerHistorique(){
+  const F={encours:['En cours','#d9731f'],pret:['Riz prêt','#2e8f5b'],annule:['Annulé','#8a808a'],securite:['Arrêt de sécurité','#c22f24'],interrompu:['Interrompu','#8a808a']};
+  const n=m=>hist.filter(e=>e.mode===m).length,fav=hist.length?[1,2,3].sort((a,b)=>n(b)-n(a))[0]:0;
+  $('#bilan').innerHTML=[[hist.length,'cycles lancés'],[hist.filter(e=>e.cuit).length,'riz prêts'],[fav?PROFILS[fav].nom:'–','mode préféré']].map(([v,t])=>`<div><b>${v}</b>${t}</div>`).join('');
+  $('#liste').innerHTML=hist.length?hist.map(e=>{const[t,col]=F[e.fin]||F.interrompu,p=PROFILS[e.mode];if(!p)return'';
+    return `<li style="--c:${col}"><strong>Mode ${p.nom}</strong><em>${t}</em><time>${new Date(e.d).toLocaleString('fr-FR',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}${/^(Amérique|Asie) \d+ V \d+ Hz$/.test(e.sec)?' · '+e.sec:''}</time><span>${e.duree!=null?'Durée '+formater(e.duree):''}</span></li>`;}).join(''):'<li><span>Aucun cycle pour le moment. Choisissez un mode puis Démarrer.</span></li>';
+  $('#vider').disabled=!hist.length;
+}
+/* marché (ENF-04, ENF-05) : seule l'alimentation change, le logiciel et les courbes sont les mêmes */
+let marche='am',hzAsie=50;
+try{const v=JSON.parse(localStorage.getItem('ffe-marche'));if(v){marche=v.m==='as'?'as':'am';hzAsie=v.hz===60?60:50;}}catch(e){}
+const secteur=()=>marche==='am'?{nom:'Amérique',v:110,hz:60}:{nom:'Asie',v:220,hz:hzAsie};
+function regler(m,h){if(c.etat!=='REPOS')return;marche=m;hzAsie=h;try{localStorage.setItem('ffe-marche',JSON.stringify({m,hz:h}))}catch(e){}sig='';maj();}
+/* panneau de l'appareil : mêmes zones pour le dessin et pour le clic */
+const ZONES=[['1','Rapide',40,292,300,76],['2','Normal',362,292,300,76],['3','Lent',684,292,300,76],['maintien','Au chaud',40,388,300,76],['start','Démarrer',362,388,300,76],['cancel','Annuler',684,388,300,76]];
+function panneau(){
+  const danger=c.etat==='ARRET_SECURITE',ph={REPOS:'PRÊT',TREMPAGE:'TREMPAGE',CUISSON:'CUISSON',MAINTIEN_CHAUD:'AU CHAUD',ARRET_SECURITE:'SÉCURITÉ'}[c.etat];
+  x.fillStyle='#fbf6ef';x.fillRect(0,0,1024,488);x.strokeStyle='#b8873a';x.lineWidth=10;x.strokeRect(5,5,1014,478);
+  x.fillStyle='#ffffff';x.beginPath();x.roundRect(40,34,944,232,24);x.fill();
+  x.fillStyle=danger?'#c22f24':'#2b2430';x.textBaseline='middle';
+  x.font='700 40px Manrope,sans-serif';x.textAlign='left';x.fillText(ph,76,82);x.textAlign='right';x.fillText(c.mode?PROFILS[c.mode].nom.toUpperCase():'MODE ?',948,82);
+  x.textAlign='center';x.font='700 138px ui-monospace,Menlo,monospace';x.fillText(formater(c.temps),512,184);
+  const sc=secteur();x.textAlign='center';x.font='700 26px Manrope,sans-serif';x.fillStyle='#7a6f78';x.fillText(sc.v+' V · '+sc.hz+' Hz',512,68);
+  x.fillStyle=c.voyant?'#d9432f':'#b9b0a8';x.fillText(c.voyant?'● EN OPÉRATION':'○ à l’arrêt',512,104);
+  for(const[k,t,a,b,w,h]of ZONES){const on=(k==c.mode)||(k==='maintien'&&c.maintien);
+    x.globalAlpha=permis(k)||on?1:.35;x.fillStyle=k==='start'?'#d9432f':on?'#f2764a':'#eadfd3';x.beginPath();x.roundRect(a,b,w,h,38);x.fill();
+    x.fillStyle=on||k==='start'?'#fff':'#2b2430';x.font='700 38px Manrope,sans-serif';x.fillText(k==='cancel'&&danger?'Réarmer':t,a+w/2,b+h/2+2);x.globalAlpha=1;}
+  scene&&scene.majEcran();
+}
+function message(){
+  if(c.etat==='ARRET_SECURITE') return 'Arrêt de sécurité : '+c.cause+'.';
+  if(c.etat==='TREMPAGE') return 'Le riz trempe. Cuisson dans '+formater(c.temps)+'.';
+  if(c.etat==='CUISSON') return 'Cuisson en cours, prêt dans '+formater(c.temps)+'.';
+  if(c.etat==='MAINTIEN_CHAUD') return 'Riz prêt. Gardé au chaud encore '+formater(c.temps)+'.';
+  if(!c.marmite) return 'Remettez la marmite pour démarrer.';
+  if(!c.mode) return 'Choisissez un mode de cuisson.';
+  return cuit?'Le cycle est terminé.':'Mode '+PROFILS[c.mode].nom+' prêt. Appuyez sur Démarrer.';
+}
+function maj(){
+  suivre();
+  const s=[marche,hzAsie,c.etat,c.mode,c.temps,c.maintien,c.marmite,c.voyant,c.sonde,ouvert,cuit,c.buzzer>0,Math.round(c.temp),c.pwm].join();
+  if(s===sig)return;sig=s;panneau();
+  $('#geant').textContent=formater(c.temps);$('#geant').className=c.actif?'on':'';
+  $('#msg').textContent=message();$('#msg').className=c.etat==='ARRET_SECURITE'?'danger':'';
+  const total=[3600,c.mode?PROFILS[c.mode].duree:1,14400],rang={TREMPAGE:0,CUISSON:1,MAINTIEN_CHAUD:2}[c.etat];
+  $$('#etapes b').forEach((b,i)=>{b.style.width=(rang===undefined?0:i<rang?100:i===rang?100*(1-c.temps/total[i]):0)+'%';});
+  $$('button[data-k]').forEach(b=>{const k=b.dataset.k;if(k<=3){b.setAttribute('aria-pressed',c.mode==k);b.disabled=c.etat!=='REPOS';}});
+  $('#keep').setAttribute('aria-checked',c.maintien);
+  $('#cancel').textContent=c.etat==='ARRET_SECURITE'?'Réarmer':'Annuler';
+  $('#start').disabled=!permis('start');$('#cancel').disabled=!permis('cancel');
+  const sc=secteur(),repos=c.etat==='REPOS';
+  $$('[data-m]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.m===marche);b.disabled=!repos;});
+  $('#hz').hidden=marche!=='as';$$('[data-hz]').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.hz===hzAsie);b.disabled=!repos;});
+  $('#elec').textContent='250 W sous '+sc.v+' V, soit environ '+(250/sc.v).toFixed(2).replace('.',',')+' A. Temps et températures identiques sur les deux marchés.';
+  $('#lid').disabled=ouvert&&!c.marmite;$('#skip').disabled=!c.actif;$('#fault').classList.toggle('on',c.sonde!==null);
+  $('#lid').textContent=ouvert?'Fermer le couvercle':'Ouvrir le couvercle';$('#pot').textContent=c.marmite?'Retirer la marmite':'Remettre la marmite';
+  $('#fault').textContent=c.sonde===null?'Tester la surchauffe':'Terminer le test';
+  $('#det').innerHTML=[['Marché',sc.nom+', '+sc.v+' V, '+sc.hz+' Hz'],['Température',c.mesure.toFixed(0)+' °C (maximum 140 °C)'],['Chauffe',c.pwm+' %, '+Math.round(c.pwm*2.5)+' W'],['Marmite',c.marmite?'en place':'absente'],['Voyant',c.voyant?'allumé':'éteint'],['Signal sonore',c.etat==='ARRET_SECURITE'?'alerte discontinue':c.buzzer>0?'fin de cuisson (5 s)':'silencieux']].map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join('');
+}
+function tonalite(on){
+  if(on&&son&&audio&&!osc){const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=c.etat==='ARRET_SECURITE'?880:1568;g.gain.value=.05;o.connect(g).connect(audio.destination);o.start();osc=o;}
+  if((!on||!son)&&osc){osc.stop();osc=null;}
+}
+function tic(){const a=c.etat;c.tic();if(a==='CUISSON'&&c.etat!=='CUISSON'&&c.etat!=='ARRET_SECURITE'){cuit=true;fini=true;}suivre();fini=false;}
+addEventListener('pointerdown',()=>{if(!audio){try{audio=new AudioContext()}catch(e){}}});
+function touche(k){
+  if(!audio){try{audio=new AudioContext()}catch(e){}}
+  if(k<=3)c.choisirMode(+k);else if(k==='maintien')c.basculerMaintien();else if(k==='start'){if(c.demarrer()){ouvert=false;cuit=false;}}else c.annuler();
+  maj();
+}
+$$('button[data-k]').forEach(b=>b.onclick=()=>touche(b.dataset.k));
+$('#lid').onclick=()=>{ouvert=!ouvert;if(!ouvert&&!c.marmite)ouvert=true;maj();};
+$('#pot').onclick=()=>{if(c.marmite)ouvert=true;c.poserMarmite(!c.marmite);maj();};
+$('#skip').onclick=()=>{const e=c.etat;if(c.actif){let n=0;while(c.etat===e&&n++<20000)tic();}maj();};
+$('#fault').onclick=()=>{c.forcerSonde(c.sonde===null?145:null);maj();};
+$('#vit').onchange=e=>vitesse=+e.target.value;
+$('#son').onclick=e=>{son=!son;e.target.setAttribute('aria-pressed',son);e.target.textContent=son?'Son activé':'Son coupé';};
+$$('[data-m]').forEach(b=>b.onclick=()=>regler(b.dataset.m,hzAsie));
+$$('[data-hz]').forEach(b=>b.onclick=()=>regler(marche,+b.dataset.hz));
+$$('#finitions button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.f==='laque');b.onclick=()=>{if(scene)scene.finition=b.dataset.f;$$('#finitions button').forEach(o=>o.setAttribute('aria-pressed',o===b));};});
+
+/* gestes : glisser pour tourner, pincer ou Ctrl+molette pour zoomer, toucher un bouton */
+const zone=e=>{if(!scene)return null;const uv=scene.viser(e.clientX,e.clientY);if(!uv)return null;const px=uv[0]*1024,py=uv[1]*488;return ZONES.find(([, ,a,b,w,h])=>px>=a&&px<=a+w&&py>=b&&py<=b+h);};
+const doigts=new Map();let bouge=0,ecart=0;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);doigts.set(e.pointerId,[e.clientX,e.clientY]);if(doigts.size===1)bouge=0;ecart=0;};
+cv.onpointermove=e=>{const p=doigts.get(e.pointerId);if(!p){cv.classList.toggle('hit',!!zone(e));return;}
+  const dx=e.clientX-p[0],dy=e.clientY-p[1];bouge+=Math.abs(dx)+Math.abs(dy);doigts.set(e.pointerId,[e.clientX,e.clientY]);if(!scene)return;
+  if(doigts.size===2){const[a,b]=[...doigts.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(ecart)scene.zoom=Math.max(.65,Math.min(1.5,scene.zoom*ecart/d));ecart=d;bouge+=20;}
+  else{scene.yaw-=dx*.008;scene.pitch=Math.max(.08,Math.min(1.15,scene.pitch+dy*.006));}};
+cv.onpointerup=e=>{if(doigts.size===1&&bouge<8){const z=zone(e);if(z&&permis(z[0]))touche(z[0]);}doigts.delete(e.pointerId);};
+cv.onpointercancel=e=>doigts.delete(e.pointerId);
+cv.addEventListener('wheel',e=>{if(!e.ctrlKey||!scene)return;e.preventDefault();scene.zoom=Math.max(.65,Math.min(1.5,scene.zoom*Math.exp(e.deltaY*.01)));},{passive:false});
+
+let t0=performance.now();
+setInterval(()=>{const n=performance.now(),dt=Math.min(1000,n-t0);t0=n;c.ecouler(dt);tonalite(c.etat==='ARRET_SECURITE'?n%600<300:c.buzzer>0);reste+=dt/1000*vitesse;while(reste>=1){tic();reste--;}maj();},100);
+function avance(){const r={TREMPAGE:0,CUISSON:1,MAINTIEN_CHAUD:2}[c.etat];if(r===undefined)return cuit?3:0;
+  return r+1-c.temps/[3600,PROFILS[c.mode].duree,14400][r];}
+let r0=performance.now();
+function image(n){const dt=Math.min(.05,(n-r0)/1000);r0=n;scene.rendu({ouvert,marmite:c.marmite,chauffe:c.pwm/100,cuit,avance:avance(),vapeur:(c.etat==='CUISSON'&&c.temp>75)||(c.etat==='MAINTIEN_CHAUD'&&ouvert)},dt);requestAnimationFrame(image);}
+$$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(o=>o.setAttribute('aria-selected',o===b));$('#cuisson').hidden=b.dataset.o!=='cuisson';$('#histo').hidden=b.dataset.o!=='histo';});
+$('#vider').onclick=()=>{hist=courant?[courant]:[];sauver();dessinerHistorique();};
+dessinerHistorique();maj();if(scene)requestAnimationFrame(image);
+document.fonts&&document.fonts.ready.then(()=>{sig='';maj();});
+</script>
+
+</body>
+</html>
